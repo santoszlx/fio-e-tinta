@@ -42,12 +42,15 @@ async function aoGravar(avisar) {
   document.body.classList.add('gravando');
   cena.redimensionar(LARGURA, ALTURA, DENSIDADE);
   cena.reiniciar();
+  const tinhaVapor = cena.vaporLigado;
+  cena.vaporLigado = false;
   const estavaLigado = som.ligado;
   som.ligado = true;
   const gravacao = gravar(canvas, som.faixa());
   roteiro.comecar(() => gravacao.parar());
   const { arquivo, extensao } = await gravacao.pronto;
   som.ligado = estavaLigado;
+  cena.vaporLigado = tinhaVapor;
   gravando = false;
   document.body.classList.remove('gravando');
   ajustar();
