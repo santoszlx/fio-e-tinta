@@ -59,7 +59,7 @@ async function aoGravar(avisar) {
 }
 
 const ui = ligarUi(cena, { som, roteiro, aoGravar });
-ligarInteracao(canvas, cena, { som, roteiro, controle: ui.controle, bloqueado: () => gravando });
+ligarInteracao(canvas, cena, { som, roteiro, controle: ui.controle, abrirLetra: ui.abrirLetra, bloqueado: () => gravando });
 document.querySelector('#parar').onclick = () => roteiro.parar();
 
 let anterior = 0;

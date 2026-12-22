@@ -23,6 +23,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg>
         <span>Nomes</span>
       </button>
+      <button id="letra" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c5.5 0 9 3 9 7s-3.5 7-9 7c-5.5 0-9-3-9-7s3.5-7 9-7zM9 13V7l3 3.5L15 7v6"/><circle cx="6.5" cy="20" r="1.2"/></svg>
+        <span>Letra</span>
+      </button>
       <button id="vapor" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20c-4-4 3-6 0-10S8 5 7 3M13 20c-4-4 3-6 0-10s1-5 0-7M19 20c-4-4 3-6 0-10s1-5 0-7"/></svg>
         <span>Vapor</span>
@@ -56,8 +60,32 @@
         </div>
       </form>
     </dialog>
+
+    <dialog id="janela-letra" aria-labelledby="titulo-letra">
+      <form method="dialog">
+        <h2 id="titulo-letra">Quem não sai da cabeça?</h2>
+        <fieldset class="dono">
+          <legend class="so-leitor">De quem é o balão</legend>
+          <label><input type="radio" name="balao" value="ele" checked><span>Balão dele</span></label>
+          <label><input type="radio" name="balao" value="ela"><span>Balão dela</span></label>
+        </fieldset>
+        <div class="letras" role="group" aria-label="Letra do balão"></div>
+        <div class="acoes"><button>Fechar</button></div>
+      </form>
+    </dialog>
   </main>
   <noscript>Esta página precisa de JavaScript para desenhar a cena.</noscript>
+  <script>
+    // Logo depois de uma atualização, o cache pode juntar arquivos novos e antigos.
+    // Se isso acontecer, busca tudo de novo uma única vez.
+    addEventListener('error', async (ev) => {
+      if (!/does not provide an export|ambiguous|import/i.test(ev.message || '') || sessionStorage.refeito) return;
+      sessionStorage.refeito = '1';
+      const arquivos = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(location.origin));
+      await Promise.all(arquivos.map((n) => fetch(n, { cache: 'reload' })));
+      location.reload();
+    });
+  </script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

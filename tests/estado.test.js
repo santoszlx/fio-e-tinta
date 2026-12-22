@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Estado, expressaoDe, fraseDe, indiceDoNivel, intensidades, nomeDoNivel } from '../src/estado.js';
+import { Estado, fraseDe, indiceDoNivel, intensidades, nomeDoNivel } from '../src/estado.js';
 import { CORTES, FRASES, NIVEIS } from '../src/config.js';
 
 test('nó no meio deixa os dois calmos', () => {
@@ -32,15 +32,6 @@ test('a frase acompanha quem está mais apaixonado', () => {
   assert.equal(fraseDe({ ele: 1, ela: 0, juntos: 0 }), FRASES.ele.at(-1));
   assert.equal(fraseDe({ ele: 0, ela: 1, juntos: 0 }), FRASES.ela.at(-1));
   assert.equal(fraseDe({ ele: 1, ela: 1, juntos: 1 }), FRASES.juntos.at(-1));
-});
-
-test('quem não corresponde se assusta e quem corresponde sorri', () => {
-  const assustado = expressaoDe(0, 1);
-  assert.ok(assustado.susto > 0.95);
-  assert.ok(assustado.sorriso < 0);
-  const apaixonado = expressaoDe(1, 1);
-  assert.equal(apaixonado.susto, 0);
-  assert.ok(apaixonado.sorriso > 0.9 && apaixonado.coracao === 1);
 });
 
 test('a tinta demora mais que o rosto para chegar', () => {

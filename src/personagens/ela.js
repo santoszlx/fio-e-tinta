@@ -4,7 +4,8 @@ import { bezier, misturar, porPontos, sorteio, suave } from '../matematica.js';
 import { linha, pincel, PERFIL } from '../traco.js';
 import { Mecha, desenharMecha } from '../cabelo.js';
 import { CORES, PELE } from '../config.js';
-import { boca, gotaDeSuor, olho, Piscada, rubor, sobrancelha } from './rosto.js';
+import { boca, gotaDeSuor, olho, palidez, Piscada, rubor, sobrancelha, sombraNaTesta, vinco } from './rosto.js';
+import { Humor } from './humor.js';
 
 const P = PELE.ela;
 const ROSTO = { x: 226, y: 212, escala: 1.14 };
@@ -16,7 +17,7 @@ export class Ela {
     this.piscada = new Piscada(sorte);
     this.tras = criarTras(sorte);
     this.frente = criarFrente(sorte);
-    this.giro = 0;
+    this.humor = new Humor('ela', sorte);
     this.batida = 0; // 1 logo depois da batida de cílios
   }
 
@@ -26,16 +27,20 @@ export class Ela {
   }
 
   passo(dt, amb) {
-    this.piscada.passo(dt);
+    const { rosto, velocidade } = this.humor;
+    this.piscada.passo(dt * (this.batida > 0 ? 1 : 1 - Math.min(0.85, rosto.tremor)));
     this.batida = Math.max(0, this.batida - dt * 0.75);
-    this.giro = misturar(this.giro, -amb.expressao.aproximar * 0.065, 1 - Math.exp(-6 * dt));
+    // O cabelo atrasa quando a cabeça se mexe.
+    const puxa = (velocidade.lado + velocidade.giro * 60) * 6;
     for (const m of [...this.tras, ...this.frente]) {
-      m.passo(dt, amb.vento * 760 + amb.dx * 8 + amb.puxar[0] * 130, -Math.abs(amb.vento) * 160);
+      m.passo(dt, amb.vento * 760 + puxa + amb.puxar[0] * 130, -Math.abs(amb.vento) * 160 - velocidade.alto * 5);
     }
   }
 
   desenhar(ctx, amb) {
+    const e = this.humor.rosto;
     const respiro = Math.sin(amb.t * 1.45 + 1) * 1.4;
+    const treme = e.tremor * Math.sin(amb.t * 43) * 0.9;
     const crescer = amb.cabelo * 210;
     ctx.save();
     ctx.translate(ROSTO.x, ROSTO.y + respiro);
@@ -43,11 +48,12 @@ export class Ela {
     const estilos = tons(ctx);
     const cabeca = (desenho) => {
       ctx.save();
-      ctx.translate(0, 108);
-      ctx.rotate(this.giro);
-      const zoom = 1 + amb.expressao.aproximar * 0.035;
+      // Ela olha para a esquerda da tela, onde ele está.
+      ctx.translate(-e.lado + treme, 108 + e.alto);
+      ctx.rotate(-e.giro + Math.sin(amb.t * 0.7 + 2) * 0.012);
+      const zoom = 1 + e.perto * 0.04;
       ctx.scale(zoom, zoom);
-      ctx.translate(-amb.expressao.aproximar * 5, -108);
+      ctx.translate(0, -108);
       desenho();
       ctx.restore();
     };
@@ -57,11 +63,20 @@ export class Ela {
       this.#massa(ctx, amb, volume);
       for (const m of this.tras) desenharMecha(ctx, m.pontos(amb.t, crescer), m.largura * volume, estilos[m.tom], m.brilho);
     });
+    ctx.save();
+    ctx.translate(0, -e.ombro * 7);
     this.#tronco(ctx, amb);
+    ctx.restore();
     cabeca(() => {
-      this.#rosto(ctx, amb);
-      for (const m of this.frente) desenharMecha(ctx, m.pontos(amb.t, crescer * 0.55), m.largura * misturar(1, volume, 0.5), estilos[m.tom], m.brilho);
-      gotaDeSuor(ctx, 56, -30 + ((amb.t * 14) % 20), 7, amb.expressao.susto * 0.95);
+      this.#rosto(ctx, amb, e);
+      this.frente.forEach((m, i) => {
+        const pontos = m.pontos(amb.t, crescer * 0.55);
+        // Apaixonada, o cabelo do lado de fora abre para mostrar o olho grande.
+        if (i % 2) pontos.forEach((p, k) => (p[0] += e.sonho * 19 * suave(0, 0.36, k / (pontos.length - 1))));
+        desenharMecha(ctx, pontos, m.largura * misturar(1, volume, 0.5), estilos[m.tom], m.brilho);
+      });
+      gotaDeSuor(ctx, 56, -32 + ((amb.t * 14) % 22), 7, e.suor * 0.95);
+      gotaDeSuor(ctx, -52, -44 + ((amb.t * 11 + 9) % 24), 5.5, (e.suor - 0.6) * 2);
     });
     ctx.restore();
   }
@@ -237,20 +252,13 @@ export class Ela {
     }
   }
 
-  #rosto(ctx, amb) {
-    const e = amb.expressao;
+  #rosto(ctx, amb, e) {
+    const q = Math.max(e.aberta * 8, e.dentes * 2.5); // quanto o queixo desce
     const gx = amb.olhar[0];
     const gy = amb.olhar[1];
-    const vira = gx * 5;
+    const vira = gx * 5 * (1 - e.sonho * 0.7);
 
-    ctx.beginPath();
-    ctx.moveTo(-70, -36);
-    ctx.bezierCurveTo(-75, 2, -72, 32, -60, 58);
-    ctx.bezierCurveTo(-48, 82, -20, 104, 0, 106);
-    ctx.bezierCurveTo(20, 104, 48, 82, 60, 58);
-    ctx.bezierCurveTo(72, 32, 75, 2, 70, -36);
-    ctx.bezierCurveTo(62, -96, -62, -96, -70, -36);
-    ctx.closePath();
+    contornoDoRosto(ctx, q);
     ctx.fillStyle = P.base;
     ctx.fill();
     ctx.lineWidth = 3.2;
@@ -274,8 +282,9 @@ export class Ela {
     ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(vira, 0);
-    rubor(ctx, 43, 38, 29, P.rubor, 0.32 + e.rubor * 0.75);
+    rubor(ctx, 43, 38 - e.baixo * 3, 29, P.rubor, (0.28 + e.rubor * 0.78) * (1 - e.palidez * 0.7), e.sonho);
     ctx.restore();
+    palidez(ctx, e.palidez, 70);
     // Faixa de pôr do sol no rosto, como na foto.
     if (amb.sol > 0.01) {
       ctx.globalCompositeOperation = 'soft-light';
@@ -310,6 +319,7 @@ export class Ela {
     ctx.strokeStyle = '#eef2f5';
     ctx.stroke();
 
+    vinco(ctx, -14, e.brava, P.linha);
     const cilio = 17.5 + amb.cabelo * 5 + this.batida * 5;
     const aberto = 0.93 * e.abertura * this.piscada.aberto * (1 - this.batida * 0.12);
     for (const lado of [-1, 1]) {
@@ -321,13 +331,18 @@ export class Ela {
         alturaBaixo: 9,
         cantoDentro: 5,
         cantoFora: -4,
-        abertura: aberto,
+        abertura: aberto * (lado < 0 ? 1 - Math.min(1, e.pisca) : 1),
+        sobe: Math.max(e.baixo, lado < 0 ? e.pisca * 0.85 : 0),
+        brilho: e.brilho,
         olharX: gx * 7.5,
-        olharY: gy * 4,
+        olharY: gy * 6,
         raioIris: 12.6,
         iris: ['#8a4e28', '#38190e'],
         pupila: e.pupila,
         coracao: e.coracao,
+        sonho: e.sonho,
+        febre: e.febre,
+        sombra: e.sombra,
         delineado: 6.4,
         gatinho: 13,
         corLinha: P.linha,
@@ -344,24 +359,32 @@ export class Ela {
         cor: '#3a1a16',
         perfil: (u) => Math.min(1, 0.5 + u * 2) * Math.pow(1 - u, 0.6),
         fios: 0,
-        subir: e.sobrancelha * 0.8,
+        subir: lado < 0 ? e.sobPerto : e.sobLonge,
         aflicao: e.aflicao,
-        brava: e.coracao * 0.4,
+        brava: e.brava,
       });
     }
     boca(ctx, {
       x: 0,
       y: 70,
       w: 21.5,
-      sorriso: e.sorriso,
-      aberta: e.aberta,
+      dir: -1,
+      rosto: e,
       cima: 9.5,
       baixo: 12,
       cor: '#d23c40',
       corLinha: '#5e1018',
       luz: '#ffb3a6',
+      labio: 2.4,
     });
     ctx.restore();
+    if (e.sombra > 0.02) {
+      ctx.save();
+      contornoDoRosto(ctx, q);
+      ctx.clip();
+      sombraNaTesta(ctx, e.sombra, 74);
+      ctx.restore();
+    }
   }
 
   // Onde o fio é amarrado na mecha da frente, em coordenadas do palco.
@@ -439,4 +462,15 @@ function criarFrente(sorte) {
     }
   }
   return m;
+}
+
+function contornoDoRosto(ctx, q) {
+  ctx.beginPath();
+  ctx.moveTo(-70, -36);
+  ctx.bezierCurveTo(-75, 2, -72, 32, -60, 58);
+  ctx.bezierCurveTo(-48, 82 + q * 0.6, -20, 104 + q, 0, 106 + q);
+  ctx.bezierCurveTo(20, 104 + q, 48, 82 + q * 0.6, 60, 58);
+  ctx.bezierCurveTo(72, 32, 75, 2, 70, -36);
+  ctx.bezierCurveTo(62, -96, -62, -96, -70, -36);
+  ctx.closePath();
 }

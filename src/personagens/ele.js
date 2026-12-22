@@ -4,7 +4,8 @@ import { bezier, cotovelo, misturar, sorteio, suave } from '../matematica.js';
 import { coracao, pincel, PERFIL } from '../traco.js';
 import { Mecha, desenharMecha } from '../cabelo.js';
 import { CORES, PELE } from '../config.js';
-import { boca, gotaDeSuor, olho, Piscada, rubor, sobrancelha } from './rosto.js';
+import { boca, gotaDeSuor, olho, palidez, Piscada, rubor, sobrancelha, sombraNaTesta, vinco } from './rosto.js';
+import { Humor } from './humor.js';
 import { asa, cruzes, letrasDoOmbro, nuvens, pomba, querubim, raiosEMaos } from './tatuagem.js';
 
 const P = PELE.ele;
@@ -23,35 +24,39 @@ export class Ele {
     this.mechas = criarCabelo(sorte);
     this.pelos = criarPelos(sorte);
     this.punho = [...PUNHO];
-    this.giro = 0;
+    this.humor = new Humor('ele', sorte);
     this.saiu = { querubim: 0, pombas: 0 }; // 1 = a tatuagem saiu da pele
-    this.levantar = 0; // sobrancelha levantada no toque
   }
 
   passo(dt, amb) {
-    this.piscada.passo(dt);
-    this.levantar = Math.max(0, this.levantar - dt * 0.8);
-    const e = amb.expressao;
-    this.giro = misturar(this.giro, e.aproximar * 0.06, 1 - Math.exp(-6 * dt));
-    for (const m of this.mechas) m.passo(dt, amb.vento * 620 + amb.dx * 5, Math.abs(amb.vento) * -260);
-    const alvo = [PUNHO[0] + amb.puxar[0] * 13, PUNHO[1] + amb.puxar[1] * 13 + Math.sin(amb.t * 1.3) * 1.6];
+    const { rosto, velocidade } = this.humor;
+    this.piscada.passo(dt * (1 - Math.min(0.85, rosto.tremor))); // quem encara quase não pisca
+    // A franja atrasa quando a cabeça se mexe.
+    const puxa = -(velocidade.lado + velocidade.giro * 60) * 5;
+    for (const m of this.mechas) m.passo(dt, amb.vento * 620 + puxa, Math.abs(amb.vento) * -260 - velocidade.alto * 4);
+    const alvo = [PUNHO[0] + amb.puxar[0] * 13, PUNHO[1] + amb.puxar[1] * 13 + Math.sin(amb.t * 1.3) * 1.6 - rosto.ombro * 5];
     this.punho[0] += (alvo[0] - this.punho[0]) * (1 - Math.exp(-9 * dt));
     this.punho[1] += (alvo[1] - this.punho[1]) * (1 - Math.exp(-9 * dt));
   }
 
   desenhar(ctx, amb) {
+    const e = this.humor.rosto;
     const respiro = Math.sin(amb.t * 1.6) * 1.4;
+    const treme = e.tremor * Math.sin(amb.t * 46) * 0.9;
     ctx.save();
     ctx.translate(ROSTO.x, ROSTO.y + respiro);
     ctx.scale(ROSTO.escala, ROSTO.escala);
-    this.#tronco(ctx, amb);
     ctx.save();
-    ctx.translate(0, 112);
-    ctx.rotate(this.giro);
-    const zoom = 1 + amb.expressao.aproximar * 0.035;
+    ctx.translate(0, -e.ombro * 8);
+    this.#tronco(ctx, amb);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(e.lado + treme, 112 + e.alto);
+    ctx.rotate(e.giro + Math.sin(amb.t * 0.8) * 0.012);
+    const zoom = 1 + e.perto * 0.04;
     ctx.scale(zoom, zoom);
-    ctx.translate(amb.expressao.aproximar * 5, -112);
-    this.#cabeca(ctx, amb);
+    ctx.translate(0, -112);
+    this.#cabeca(ctx, amb, e);
     ctx.restore();
     ctx.restore();
     this.braco(ctx, amb);
@@ -128,11 +133,11 @@ export class Ele {
     }
   }
 
-  #cabeca(ctx, amb) {
-    const e = amb.expressao;
+  #cabeca(ctx, amb, e) {
+    const q = Math.max(e.aberta * 9, e.dentes * 2.5); // quanto o queixo desce
     const gx = amb.olhar[0];
     const gy = amb.olhar[1];
-    const vira = gx * 5; // o rosto acompanha o olhar um pouco
+    const vira = gx * 5 * (1 - e.sonho * 0.7); // o rosto acompanha o olhar um pouco
 
     // Orelhas.
     for (const lado of [-1, 1]) {
@@ -149,20 +154,18 @@ export class Ele {
       ctx.lineWidth = 3;
       ctx.strokeStyle = CORES.tinta;
       ctx.stroke();
+      if (e.rubor > 0.5) {
+        ctx.globalAlpha = (e.rubor - 0.5) * 0.7;
+        ctx.fillStyle = P.rubor;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       pincel(ctx, bezier([0, -14], [11, -20], [12, -4], [5, 10], 10), 2.6, P.linha);
       ctx.restore();
     }
 
     // Rosto.
-    ctx.beginPath();
-    ctx.moveTo(-71, -44);
-    ctx.bezierCurveTo(-74, -6, -71, 34, -63, 60);
-    ctx.bezierCurveTo(-56, 82, -34, 107, -17, 117);
-    ctx.bezierCurveTo(-8, 121, 8, 121, 17, 117);
-    ctx.bezierCurveTo(34, 107, 56, 82, 63, 60);
-    ctx.bezierCurveTo(71, 34, 74, -6, 71, -44);
-    ctx.bezierCurveTo(62, -102, -62, -102, -71, -44);
-    ctx.closePath();
+    contornoDoRosto(ctx, q);
     ctx.fillStyle = P.base;
     ctx.fill();
     ctx.lineWidth = 3.4;
@@ -187,13 +190,15 @@ export class Ele {
     ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(vira, 0);
-    rubor(ctx, 46, 38, 27, P.rubor, 0.18 + e.rubor * 0.8);
+    rubor(ctx, 46, 38 - e.baixo * 3, 27 + e.sonho * 3, P.rubor, 0.14 + e.rubor * 0.84, e.sonho);
     ctx.restore();
+    palidez(ctx, e.palidez, 72);
     ctx.restore();
 
     ctx.save();
     ctx.translate(vira, gy * 2.5);
-    this.#barba(ctx, e, vira);
+    this.#barba(ctx, e, q);
+    vinco(ctx, -13, e.brava, P.linha);
 
     // Nariz.
     pincel(ctx, bezier([-9, 4], [-10, 22], [-16, 36], [-17, 44], 12), 3, P.sombra);
@@ -212,7 +217,6 @@ export class Ele {
       ctx.fill();
     }
 
-    const semicerrado = 0.7 + e.paixao * 0.04 + e.susto * 0.3;
     for (const lado of [-1, 1]) {
       olho(ctx, lado, {
         x: 36,
@@ -222,13 +226,18 @@ export class Ele {
         alturaBaixo: 7.5,
         cantoDentro: 3,
         cantoFora: 1.5,
-        abertura: semicerrado * e.abertura * this.piscada.aberto,
+        abertura: misturar(0.8, 1, e.sonho) * e.abertura * this.piscada.aberto * (lado > 0 ? 1 - Math.min(1, e.pisca) : 1),
+        sobe: Math.max(e.baixo, lado > 0 ? e.pisca * 0.85 : 0),
+        brilho: e.brilho,
         olharX: gx * 7.5,
-        olharY: gy * 4 + 0.5,
+        olharY: gy * 5 + 0.5,
         raioIris: 10.6,
         iris: ['#6e4527', '#2c170f'],
         pupila: e.pupila,
         coracao: e.coracao,
+        sonho: e.sonho,
+        febre: e.febre,
+        sombra: e.sombra,
         delineado: 3.6,
         corLinha: P.linha,
         corPalpebra: '#deaa8c',
@@ -244,40 +253,49 @@ export class Ele {
         cor: PRETO,
         perfil: (u) => Math.min(1, 0.6 + u * 1.6) * Math.pow(1 - u, 0.42),
         fios: 9,
-        subir: e.sobrancelha * 0.8 + (lado > 0 ? Math.min(1, this.levantar) : 0),
+        subir: lado > 0 ? e.sobPerto : e.sobLonge,
         aflicao: e.aflicao,
-        brava: e.coracao * 0.5,
+        brava: e.brava,
       });
     }
     ctx.restore();
+    if (e.sombra > 0.02) {
+      ctx.save();
+      contornoDoRosto(ctx, q);
+      ctx.clip();
+      sombraNaTesta(ctx, e.sombra, 74);
+      ctx.restore();
+    }
 
     this.#cabelo(ctx, amb);
-    gotaDeSuor(ctx, -70, -18 + ((amb.t * 14) % 20), 7, e.susto * 0.95);
+    gotaDeSuor(ctx, -70, -20 + ((amb.t * 14) % 22), 7, e.suor * 0.95);
+    gotaDeSuor(ctx, 66, -34 + ((amb.t * 11 + 9) % 24), 5.5, (e.suor - 0.6) * 2);
   }
 
-  // Bigode e cavanhaque são feitos fio a fio e acompanham a boca.
-  #barba(ctx, e) {
-    const b = { x: 0, y: 75, w: 22, sorriso: e.sorriso, aberta: e.aberta * 0.85, torto: 1.6 * (1 - e.susto), cima: 6, baixo: 8 };
-    const desce = b.aberta * 9;
-    boca(ctx, { ...b, cor: '#cf7a6c', corLinha: '#5d2622', luz: '#f1b3a4' });
+  // Bigode e cavanhaque são feitos fio a fio e acompanham cada canto da boca.
+  #barba(ctx, e, desce) {
+    const { esquerda, direita } = boca(ctx, { x: 0, y: 75, w: 22, cima: 5.6, baixo: 7.4, dir: 1, rosto: e, cor: '#cf7a6c', corLinha: '#5d2622', luz: '#f1b3a4' });
 
     ctx.lineCap = 'round';
     ctx.strokeStyle = PRETO;
     ctx.fillStyle = 'rgba(25,24,29,0.62)';
+    const sobe = Math.max(0, e.sorriso) * 1.6 + e.bico * 1.5;
+    const pontas = { [-1]: esquerda, 1: direita };
     for (const lado of [-1, 1]) {
-      const cantoY = 75 - e.sorriso * 5.5;
-      const topo = bezier([lado * 1.8, 62.5], [lado * 11, 57.5], [lado * 24, 62 - e.sorriso * 3], [lado * 31, cantoY + 4], 14);
+      const [cx, cy] = pontas[lado];
+      const fimX = cx + lado * 9;
+      const topo = bezier([lado * 1.8, 62.5 - sobe], [lado * 11, 57.5 - sobe], [cx + lado * 1.5, cy - 11], [fimX, cy + 3], 14);
       ctx.beginPath();
-      ctx.moveTo(lado * 1.8, 63);
+      ctx.moveTo(lado * 1.8, 63 - sobe);
       topo.forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.bezierCurveTo(lado * 24, cantoY - 3, lado * 13, 68.5, lado * 1.8, 68);
+      ctx.bezierCurveTo(cx + lado * 2, cy - 4, lado * 13, 68.5 - sobe, lado * 1.8, 68 - sobe);
       ctx.closePath();
       ctx.fill();
     }
     for (const f of this.pelos.bigode) {
-      const cantoY = 75 - e.sorriso * 5.5;
-      const x = f.lado * misturar(2, 30, f.u);
-      const y = misturar(63, cantoY + 0.5, Math.pow(f.u, 1.9)) - Math.sin(f.u * Math.PI) * 2.5 + f.dy;
+      const [cx, cy] = pontas[f.lado];
+      const x = misturar(f.lado * 2, cx + f.lado * 8, f.u);
+      const y = misturar(63 - sobe, cy, Math.pow(f.u, 1.9)) - Math.sin(f.u * Math.PI) * 2.5 + f.dy;
       ctx.lineWidth = f.esp;
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -338,16 +356,17 @@ export class Ele {
   // O braço fica por cima de tudo porque a mão atravessa a moldura.
   braco(ctx, amb) {
     const punho = this.punho;
-    const cot = cotovelo(OMBRO, punho, OSSO1, OSSO2, 1);
-    this.#bracoDeCima(ctx, cot, amb);
+    const ombro = [OMBRO[0], OMBRO[1] - this.humor.rosto.ombro * 9];
+    const cot = cotovelo(ombro, punho, OSSO1, OSSO2, 1);
+    this.#bracoDeCima(ctx, ombro, cot);
     this.#antebraco(ctx, cot, punho, amb);
     this.mao(ctx, amb);
   }
 
-  #bracoDeCima(ctx, cot, amb) {
-    const ang = Math.atan2(-(cot[0] - OMBRO[0]), cot[1] - OMBRO[1]);
+  #bracoDeCima(ctx, ombro, cot) {
+    const ang = Math.atan2(-(cot[0] - ombro[0]), cot[1] - ombro[1]);
     ctx.save();
-    ctx.translate(OMBRO[0], OMBRO[1]);
+    ctx.translate(ombro[0], ombro[1]);
     ctx.rotate(ang);
     ctx.scale(BRACO, 1);
     ctx.beginPath();
@@ -551,4 +570,16 @@ function criarPelos(sorte) {
     cavanhaque.push({ x, y: 100 + sorte() * 14 * (1 - queda * 0.75), comp: misturar(11, 5, queda) * (0.7 + sorte() * 0.5), esp: 0.9 + sorte() * 0.9 });
   }
   return { bigode, cavanhaque };
+}
+
+function contornoDoRosto(ctx, q) {
+  ctx.beginPath();
+  ctx.moveTo(-71, -44);
+  ctx.bezierCurveTo(-74, -6, -71, 34, -63, 60);
+  ctx.bezierCurveTo(-56, 82 + q * 0.5, -34, 107 + q, -17, 117 + q);
+  ctx.bezierCurveTo(-8, 121 + q, 8, 121 + q, 17, 117 + q);
+  ctx.bezierCurveTo(34, 107 + q, 56, 82 + q * 0.5, 63, 60);
+  ctx.bezierCurveTo(71, 34, 74, -6, 71, -44);
+  ctx.bezierCurveTo(62, -102, -62, -102, -71, -44);
+  ctx.closePath();
 }

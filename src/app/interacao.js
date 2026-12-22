@@ -1,8 +1,8 @@
-// Ponteiro e teclado: puxar o nó, escrever no vapor e tocar nos dois.
+// Ponteiro e teclado: puxar o nó, escrever no vapor, tocar nos dois e nos balões.
 import { lerNo } from '../fio.js';
 import { dentro, paraPalco } from '../layout.js';
 
-export function ligarInteracao(canvas, cena, { som, roteiro, controle, bloqueado }) {
+export function ligarInteracao(canvas, cena, { som, roteiro, controle, bloqueado, abrirLetra }) {
   let modo = null;
   let desvio = [0, 0];
 
@@ -24,7 +24,13 @@ export function ligarInteracao(canvas, cena, { som, roteiro, controle, bloqueado
       const [nx, ny] = cena.posicaoDoNo;
       desvio = [nx - x, ny - y];
       modo = { tipo: 'no' };
+      cena.segurando = true;
       canvas.style.cursor = 'grabbing';
+      return;
+    }
+    const balao = cena.balaoEm(x, y);
+    if (balao) {
+      modo = { tipo: 'balao', quem: balao };
       return;
     }
     for (const quem of ['ele', 'ela']) {
@@ -51,11 +57,12 @@ export function ligarInteracao(canvas, cena, { som, roteiro, controle, bloqueado
       cena.vapor[modo.quem].riscar(x, y, false);
     } else if (!modo) {
       const mirror = ['ele', 'ela'].some((q) => dentro(cena.lay[q], x, y));
-      canvas.style.cursor = pertoDoNo(x, y) ? 'grab' : mirror ? 'pointer' : 'default';
+      canvas.style.cursor = pertoDoNo(x, y) ? 'grab' : mirror || cena.balaoEm(x, y) ? 'pointer' : 'default';
     }
   });
 
   const soltar = (ev) => {
+    cena.segurando = false;
     if (modo?.tipo === 'no') {
       const forca = Math.max(Math.abs(cena.estado.eixo), cena.estado.puxao);
       cena.fio.dedilhar(0.4 + forca * 0.6);
@@ -63,6 +70,8 @@ export function ligarInteracao(canvas, cena, { som, roteiro, controle, bloqueado
       canvas.style.cursor = 'grab';
     } else if (modo?.tipo === 'toque' && ev.type === 'pointerup') {
       tocar(cena, modo);
+    } else if (modo?.tipo === 'balao' && ev.type === 'pointerup') {
+      abrirLetra(modo.quem);
     }
     modo = null;
   };

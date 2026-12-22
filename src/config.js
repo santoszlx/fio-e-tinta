@@ -29,6 +29,7 @@ export const PELE = {
 export const FONTES = {
   gotica: '"Grenze Gotisch", "Old English Text MT", serif',
   batom: '"Covered By Your Grace", "Segoe Print", cursive',
+  balao: '"Helvetica Neue", Arial, Roboto, sans-serif',
 };
 
 export const NIVEIS = {
@@ -57,3 +58,7 @@ export const FRASES = {
 };
 
 export const NOMES_PADRAO = { ele: 'ele', ela: 'ela' };
+
+// O que aparece no balão de pensamento de cada um: uma letra ou o coração.
+export const CORACAO = '♥';
+export const LETRAS_PADRAO = { ele: 'M', ela: CORACAO };

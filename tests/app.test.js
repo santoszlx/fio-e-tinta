@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DURACAO, MARCAS, posicaoEm } from '../src/app/roteiro.js';
-import { escreverNomes, lerNomes } from '../src/app/ui.js';
+import { escreverLetras, escreverNomes, lerLetras, lerNomes, limparLetra } from '../src/app/ui.js';
+import { CORACAO } from '../src/config.js';
 import { cotovelo, Mola, porPontos, sorteio } from '../src/matematica.js';
 
 test('o roteiro passa por ele, por ela e termina com os dois', () => {
@@ -40,4 +41,19 @@ test('a mola chega no alvo e o sorteio se repete', () => {
   const a = sorteio(5);
   const b = sorteio(5);
   assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
+});
+
+test('a letra do balão começa em M, muda e volta igual pelo endereço', () => {
+  assert.deepEqual(lerLetras(''), { ele: 'M', ela: CORACAO });
+  assert.equal(escreverLetras({ ele: 'M', ela: CORACAO }), '');
+  const letras = { ele: 'É', ela: 'K' };
+  const hash = [escreverNomes({ ele: 'Zé', ela: 'Ana' }), escreverLetras(letras)].join('&');
+  assert.deepEqual(lerLetras(`#${hash}`), letras);
+  assert.deepEqual(lerNomes(`#${hash}`), { ele: 'Zé', ela: 'Ana' });
+});
+
+test('o balão só aceita uma letra, um número ou o coração', () => {
+  assert.equal(limparLetra(' julia', 'M'), 'J');
+  assert.equal(limparLetra(CORACAO, 'M'), CORACAO);
+  for (const ruim of ['', '  ', '<', '!', null, undefined]) assert.equal(limparLetra(ruim, 'M'), 'M');
 });

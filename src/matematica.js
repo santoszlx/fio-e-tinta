@@ -9,6 +9,12 @@ export const suave = (inicio, fim, v) => {
   return t * t * (3 - 2 * t);
 };
 
+// Mistura duas cores no formato #rrggbb.
+export function misturarCor(a, b, t) {
+  const canal = (cor, i) => parseInt(cor.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(misturar(canal(a, i), canal(b, i), limitar(t))).toString(16).padStart(2, '0')).join('')}`;
+}
+
 // Aproxima um valor do alvo sem depender da taxa de quadros.
 export const seguir = (atual, alvo, velocidade, dt) =>
   misturar(alvo, atual, Math.exp(-velocidade * dt));

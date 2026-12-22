@@ -1,7 +1,7 @@
 // Junta tudo: recebe o estado, avança a animação e desenha as camadas na ordem certa.
-import { CORES, FONTES, NOMES_PADRAO } from './config.js';
-import { calcularLayout, paraTela } from './layout.js';
-import { Estado, expressaoDe, fraseDe, nomeDoNivel } from './estado.js';
+import { CORES, FONTES, LETRAS_PADRAO, NOMES_PADRAO } from './config.js';
+import { calcularLayout, paraPalco, paraTela } from './layout.js';
+import { Estado, fraseDe, nomeDoNivel } from './estado.js';
 import { limitar, misturar, seguir, suave } from './matematica.js';
 import { comAlfa, retangulo } from './traco.js';
 import { Ele } from './personagens/ele.js';
@@ -14,6 +14,7 @@ import { CabeloNaParede } from './cenario/cabeloNaParede.js';
 import { Vapor } from './cenario/vapor.js';
 import { Cupido, Pombas } from './efeitos/voos.js';
 import { Particulas } from './efeitos/particulas.js';
+import { Balao } from './efeitos/balao.js';
 
 export class Cena {
   constructor(canvas) {
@@ -27,6 +28,8 @@ export class Cena {
     this.pombas = new Pombas();
     this.particulas = new Particulas();
     this.nomes = { ...NOMES_PADRAO };
+    this.letras = { ...LETRAS_PADRAO };
+    this.baloes = { ele: new Balao('ele'), ela: new Balao('ela') };
     this.t = 0;
     this.vento = 0;
     this.rajada = 0;
@@ -37,8 +40,11 @@ export class Cena {
     this.batimento = 0;
     this.pulso = 0;
     this.aoBater = null;
-    this.flechada = { ele: 0, ela: 0 };
     this.cupidoArmado = true;
+    this.olhares = {};
+    this.dt = 0;
+    this.segurando = false; // a pessoa está com o nó na mão
+    this.agenda = []; // reações que chegam com atraso: [segundos, função]
   }
 
   redimensionar(largura, altura, dpr) {
@@ -53,6 +59,8 @@ export class Cena {
     this.cabelo = new CabeloNaParede(lay);
     this.vapor = { ele: new Vapor(lay.ele), ela: new Vapor(lay.ela) };
     this.fio.pronto = false;
+    this.baloes.ele.posicionar(lay.emPe);
+    this.baloes.ela.posicionar(lay.emPe);
     const de = paraTela(lay.ele, 418, 298);
     const ate = paraTela(lay.ela, ...this.ela.pontoDaMecha(lay.emPe));
     this.trilho = { de, ate, puxaoMax: lay.emPe ? largura * 0.3 : Math.min(lay.ele.h * 0.36, (altura - Math.max(de[1], ate[1])) * 0.62) };
@@ -64,7 +72,9 @@ export class Cena {
     this.cupido = new Cupido();
     this.pombas = new Pombas();
     this.particulas = new Particulas();
-    this.flechada = { ele: 0, ela: 0 };
+    this.ele.humor.fases = [];
+    this.ela.humor.fases = [];
+    this.agenda = [];
     this.cupidoArmado = true;
     this.rajada = 0;
     this.dica = 1;
@@ -77,6 +87,11 @@ export class Cena {
     return this.fio.posicao;
   }
 
+  // De quem é o balão que está nesse ponto da tela, se houver.
+  balaoEm(x, y) {
+    return ['ele', 'ela'].find((quem) => this.baloes[quem].contem(...paraPalco(this.lay[quem], x, y)));
+  }
+
   puxarNo(eixo, puxao, lado) {
     this.estado.mover(eixo, puxao);
     if (puxao > 0.02) this.lado = lado;
@@ -87,6 +102,7 @@ export class Cena {
   baterCilios() {
     this.ela.baterCilios();
     this.rajada = 1;
+    this.agenda.push([0.45, () => this.ele.humor.gesto('derrete', true)]);
     const [x, y] = paraTela(this.lay.ela, 190, 210);
     const k = this.lay.unidade;
     for (let i = 0; i < 5; i++) {
@@ -103,14 +119,14 @@ export class Cena {
   }
 
   provocar() {
-    this.ele.levantar = 1.6;
-    this.ele.piscada.bater(1);
+    this.ele.humor.gesto('piscadela', true);
   }
 
   passo(dt) {
     const e = this.estado;
     const k = this.lay.unidade;
     this.t += dt;
+    this.dt = dt;
     e.passo(dt);
     this.rajada = Math.max(0, this.rajada - dt * 0.55);
     const brisa = this.calmo ? 0 : Math.sin(this.t * 0.5) * 0.03 + Math.sin(this.t * 1.23) * 0.02;
@@ -137,18 +153,25 @@ export class Cena {
     const forca = this.tensao;
     this.puxar = [((nx - mx) / d) * forca, ((ny - my) / d) * forca];
 
-    for (const quem of ['ele', 'ela']) this.flechada[quem] = Math.max(0, this.flechada[quem] - dt * 0.28);
-    this.ambEle = this.#ambiente('ele', e.ele, e.ela);
-    this.ambEla = this.#ambiente('ela', e.ela, e.ele);
+    for (const item of this.agenda) item[0] -= dt;
+    this.agenda.filter(([falta]) => falta <= 0).forEach(([, reagir]) => reagir());
+    this.agenda = this.agenda.filter(([falta]) => falta > 0);
+    this.ele.humor.passo(dt, e.ele, e.ela, this.calmo);
+    this.ela.humor.passo(dt, e.ela, e.ele, this.calmo);
+    this.ambEle = this.#ambiente('ele');
+    this.ambEla = this.#ambiente('ela');
     this.ele.saiu.querubim = this.cupido.fora;
     this.ele.saiu.pombas = Math.min(1, this.pombas.fora * 1.4);
     this.ele.passo(dt, this.ambEle);
     this.ela.passo(dt, this.ambEla);
+    for (const [quem, outro] of [['ele', 'ela'], ['ela', 'ele']]) {
+      this.baloes[quem].passo(dt, { proprio: e[quem], outro: e[outro], letra: this.letras[quem], cabeca: this[quem].humor.rosto.lado * (quem === 'ele' ? 1 : -1), pulso: this.pulso });
+    }
 
     this.cupido.passo(dt, (alvo, ricochete) => {
       const [x, y] = this.#peito(alvo);
       this.particulas.explosao(ricochete ? 'gota' : 'coracao', x, y, ricochete ? 6 : 16, k);
-      if (!ricochete) this.flechada[alvo] = 1;
+      this[alvo].humor.gesto(ricochete ? 'deboche' : 'flechada', true);
       this.fio.dedilhar(1);
       this.aoAcertar?.(ricochete);
     });
@@ -179,31 +202,48 @@ export class Cena {
     }
   }
 
-  #ambiente(quem, proprio, outro) {
-    const x = expressaoDe(proprio, outro);
-    const f = this.flechada[quem];
-    if (f > 0) {
-      x.rubor = Math.max(x.rubor, f);
-      x.sorriso = Math.max(x.sorriso, f * 0.8);
-      x.coracao = Math.max(x.coracao, suave(0.3, 0.7, f));
-    }
-    const { emPe } = this.lay;
-    const dir = quem === 'ele' ? 1 : -1;
-    const paraOutro = emPe ? [0.25 * dir, quem === 'ele' ? -0.8 : 0.8] : [0.85 * dir, 0.05];
-    const atento = limitar(suave(0.06, 0.4, proprio) + x.susto * 0.75);
-    const vago = [Math.sin(this.t * 0.37 + dir) * 0.3, Math.sin(this.t * 0.29) * 0.15];
+  #ambiente(quem) {
     return {
       t: this.t,
-      expressao: x,
-      olhar: [misturar(vago[0], paraOutro[0], atento), misturar(vago[1], paraOutro[1], atento)],
+      olhar: this.#olhar(quem),
       vento: this.vento,
-      dx: 0,
       puxar: this.puxar,
       tinta: this.estado.tinta,
       cabelo: this.estado.cabelo,
       sol: suave(0.25, 0.9, this.estado.ela),
       toque: suave(0.55, 1, this.estado.juntos),
     };
+  }
+
+  // Para onde os olhos vão: gesto, nó na mão da pessoa, outra pessoa ou o nada.
+  #olhar(quem) {
+    const { humor } = this[quem];
+    const dir = quem === 'ele' ? 1 : -1;
+    const { foco } = humor.rosto;
+    const outro = this.lay.emPe ? [0.3 * dir, quem === 'ele' ? -0.95 : 0.95] : [0.95 * dir, 0.05];
+    let alvo;
+    if (humor.olharDoGesto) {
+      const [x, y] = humor.olharDoGesto;
+      alvo = [x * dir, y];
+    } else if (this.segurando) {
+      const [cx, cy] = paraTela(this.lay[quem], quem === 'ele' ? 152 : 226, 220);
+      const [nx, ny] = this.fio.posicao;
+      const d = Math.hypot(nx - cx, ny - cy) || 1;
+      const forca = Math.min(1, d / (160 * this.lay.unidade));
+      alvo = [((nx - cx) / d) * forca, ((ny - cy) / d) * forca];
+    } else {
+      const vago = [Math.sin(this.t * 0.37 + dir) * 0.3, Math.sin(this.t * 0.29) * 0.15];
+      const quanto = Math.abs(foco);
+      const rumo = foco < 0 ? [-outro[0], -Math.abs(outro[1]) * 0.6 - 0.2] : outro;
+      alvo = [misturar(vago[0], rumo[0], quanto), misturar(vago[1], rumo[1], quanto)];
+    }
+    // Apaixonado, sobe os olhos para o lado contrário ao do balão e fica lá.
+    if (!humor.olharDoGesto) alvo = [misturar(alvo[0], -this.baloes[quem].lugar.lado, humor.rosto.longe), misturar(alvo[1], -1, humor.rosto.longe)];
+    // Olho de verdade chega rápido e para.
+    const atual = (this.olhares[quem] ??= [...alvo]);
+    atual[0] = seguir(atual[0], alvo[0] + humor.salto[0], 16, this.dt);
+    atual[1] = seguir(atual[1], alvo[1] + humor.salto[1], 16, this.dt);
+    return [limitar(atual[0], -1.1, 1.1), limitar(atual[1], -1.7, 1.1)];
   }
 
   #peito(quem) {
@@ -242,6 +282,8 @@ export class Cena {
     this.pombas.desenhar(ctx, { braco: paraTela(lay.ele, 386, 482), centro: meio, raio: lay.emPe ? [L * 0.42, A * 0.035] : [(lay.ela.x - lay.ele.x - lay.ele.w) * 0.46, A * 0.27], t: this.t, k: lay.emPe ? k * 0.8 : k });
     this.cupido.desenhar(ctx, { braco: paraTela(lay.ele, 306, 476), poleiro: lay.emPe ? [L * 0.52, lay.divisa - 8 * k] : [lay.divisa, lay.ele.y + lay.ele.h * 0.22], destino: this.#peito(this.cupido.alvo ?? 'ela'), t: this.t, k: lay.emPe ? k * 0.72 : k });
     this.particulas.desenhar(ctx);
+    // Por cima dos corações, para a letra nunca sumir.
+    for (const quem of ['ele', 'ela']) this.#noPalco(quem, () => this.baloes[quem].desenhar(ctx, this.t));
     this.#letreiro(ctx);
   }
 
