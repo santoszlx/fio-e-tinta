@@ -1,0 +1,169 @@
+:root {
+  --tinta: #15151b;
+  --louca: #f4efe2;
+  --louca-sombra: #d9d1be;
+  --fio: #c8141f;
+  --gotica: "Grenze Gotisch", "Old English Text MT", serif;
+  --texto: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #2b2a28;
+  color: var(--tinta);
+  font-family: var(--texto);
+}
+
+#cena {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Fica em cima do nó só para receber o foco do teclado. */
+#no {
+  position: fixed;
+  left: -34px;
+  top: -40px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  pointer-events: none;
+  outline: none;
+}
+#no:focus-visible { box-shadow: 0 0 0 3px var(--louca), 0 0 0 6px var(--fio); }
+
+.controles {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+}
+
+button {
+  font: 600 1rem/1 var(--texto);
+  color: var(--tinta);
+  background: var(--louca);
+  border: 2px solid var(--tinta);
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover { background: #fffaf0; }
+button:active { transform: translateY(1px); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--fio); outline-offset: 2px; }
+
+.controles button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  box-shadow: 0 3px 0 var(--tinta);
+}
+.controles button[aria-pressed="true"] { background: var(--fio); color: #fff6ea; }
+.controles svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.controles .cheio { fill: var(--fio); stroke: none; }
+
+#parar { display: none; }
+.gravando .controles, .gravando #no { display: none; }
+.gravando #cena { object-fit: contain; }
+.gravando #parar {
+  display: block;
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+#aviso {
+  position: fixed;
+  left: 50%;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 9px 14px;
+  background: var(--tinta);
+  color: var(--louca);
+  border-radius: 6px;
+  font-size: 1.05rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+#aviso[data-visivel="sim"] { opacity: 1; }
+
+dialog {
+  width: min(340px, calc(100vw - 32px));
+  padding: 20px;
+  background: var(--louca);
+  color: var(--tinta);
+  border: 3px solid var(--tinta);
+  border-radius: 10px;
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: rgba(21, 21, 27, 0.6); }
+dialog h2 { margin: 0 0 14px; font-family: var(--gotica); font-size: 1.6rem; line-height: 1.1; }
+dialog label { display: block; margin-bottom: 12px; font-weight: 600; }
+dialog input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 11px;
+  font: 400 1.25rem/1.2 var(--gotica);
+  color: var(--tinta);
+  background: #fffdf6;
+  border: 2px solid var(--tinta);
+  border-radius: 6px;
+}
+dialog p { margin: 0 0 16px; font-size: 1rem; line-height: 1.3; color: #4d463c; }
+.acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.acoes button { min-height: 42px; padding: 0 14px; }
+.acoes .principal { background: var(--fio); color: #fff6ea; }
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 560px) {
+  .controles { gap: 5px; width: calc(100vw - 16px); justify-content: center; }
+  .controles button {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    max-width: 78px;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #aviso { transition: none; }
+}

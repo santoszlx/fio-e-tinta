@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fio e Tinta</title>
+  <meta name="description" content="Dois espelhos, um fio e um nó. Puxe para um lado e veja quem se apaixona.">
+  <meta name="theme-color" content="#2b2a28">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600&family=Covered+By+Your+Grace&family=Grenze+Gotisch:wght@400..700&display=swap">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main>
+    <h1 class="so-leitor">Fio e Tinta</h1>
+    <canvas id="cena" aria-label="Dois espelhos em uma parede de azulejo. Ele no da esquerda, ela no da direita, ligados por um fio com um nó no meio."></canvas>
+    <div id="no" role="slider" tabindex="0" aria-label="Nó do fio: esquerda para ele, direita para ela, para baixo os dois" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+
+    <nav class="controles" aria-label="Controles">
+      <button id="nomes" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg>
+        <span>Nomes</span>
+      </button>
+      <button id="vapor" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20c-4-4 3-6 0-10S8 5 7 3M13 20c-4-4 3-6 0-10s1-5 0-7M19 20c-4-4 3-6 0-10s1-5 0-7"/></svg>
+        <span>Vapor</span>
+      </button>
+      <button id="som" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-6 4 13 3-9 2 4h5"/></svg>
+        <span>Som</span>
+      </button>
+      <button id="assistir" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>
+        <span>Assistir</span>
+      </button>
+      <button id="gravar" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="cheio" cx="12" cy="12" r="4"/></svg>
+        <span>Gravar</span>
+      </button>
+    </nav>
+
+    <button id="parar" type="button">Parar e salvar</button>
+    <p id="aviso" role="status" data-visivel="nao"></p>
+
+    <dialog id="janela-nomes" aria-labelledby="titulo-nomes">
+      <form method="dialog">
+        <h2 id="titulo-nomes">Quem está nos espelhos?</h2>
+        <label>Ele <input name="ele" maxlength="14" autocomplete="off" placeholder="ele"></label>
+        <label>Ela <input name="ela" maxlength="14" autocomplete="off" placeholder="ela"></label>
+        <p>Os nomes ficam só no link. Quem abrir o link vê os mesmos nomes.</p>
+        <div class="acoes">
+          <button id="cancelar-nomes" type="button">Cancelar</button>
+          <button value="salvar" class="principal">Salvar nomes</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <noscript>Esta página precisa de JavaScript para desenhar a cena.</noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
