@@ -2,6 +2,8 @@
 
 Dois espelhos na mesma parede, ligados por um fio com um nó no meio. Você puxa o nó e vê quem se apaixona.
 
+**Abrir o app:** https://santoszlx.github.io/fio-e-tinta/
+
 ![Animação: o nó vai para o lado dele e a parede se enche de tatuagens, depois vai para o lado dela e o cabelo sai do espelho](docs/fio-e-tinta.webp)
 
 ## Como funciona
